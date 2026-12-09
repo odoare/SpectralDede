@@ -25,6 +25,7 @@
 
 #include <JuceHeader.h>
 #include <FxmeTools/dsp/Reverb.h>   // not in the module umbrella: needs WDL
+#include <FxmeTools/net/NetBridge.h>   // FxmeNet (not in the umbrella header)
 #include "ParamIDs.h"
 #include <array>
 #include <memory>
@@ -48,6 +49,10 @@ public:
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override                          { return true; }
+
+    /** FxmeNet: under it the server plays and a DAW's copy only shows the
+        editor (see the "FxmeNet" section of doc/architecture.md). */
+    juce::VST3ClientExtensions* getVST3ClientExtensions() override { return &net; }
 
     const juce::String getName() const override              { return JucePlugin_Name; }
     bool acceptsMidi() const override                        { return true; }
@@ -83,11 +88,11 @@ public:
 
     /** Host tempo, or 120 when the host does not provide one. Read by the GUI
         so a sync-mode delay time can be shown in milliseconds. */
-    double getCurrentBpm() const noexcept                    { return currentBpm.load(); }
+    double getCurrentBpm() const noexcept;
 
     /** Frequency of the most recent MIDI note received, or 0 if none yet.
         MIDI-note mode multiplies its period by the region's delay value. */
-    float getLastNoteHz() const noexcept                     { return lastNoteHz.load(); }
+    float getLastNoteHz() const noexcept;
 
     /** The FFT order the splitter is running at (the `fftSize` parameter once
         applied). The spectrum view follows it; any thread. */
@@ -438,6 +443,23 @@ private:
     std::atomic<float>  lastNoteHz { 0.0f };
 
     double sampleRate = 44100.0;
+
+    //==========================================================================
+    // FxmeNet. Parameters travel by themselves; the telemetry (meters, the
+    // spectrum, the gate and band levels, tempo and note) is registered in the
+    // constructor, and the editor's getters read it in a mirror. What is state
+    // but not a parameter (the global and region presets' current names, kept
+    // as properties of the APVTS state) is reported to the server when the
+    // mirror's editor changes it: polled as a signature at 10 Hz, since the
+    // preset bars set it from inside FxmeTools.
+
+    /** Hash of the APVTS state without its parameters. */
+    juce::uint64 netStateSignature() const;
+    void pollStateForNet();
+    juce::uint64 lastNetSignature = 0;
+
+    fxme::net::NetBridge net;   // the LAST member: it holds references to what it registers
+    juce::TimedCallback netPoll { [this] { pollStateForNet(); } };   // mirror only
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DedeAudioProcessor)
 };

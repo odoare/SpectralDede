@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to Spectral Dédé. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+To release: rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, start a new empty
+`[Unreleased]` above it, commit, then tag `vX.Y.Z`. The version comes from the
+tag alone (`cmake/Version.cmake`). The release workflow publishes that section
+as the release notes, and stops before building if the tag has no section
+here (`.github/changelog-notes.sh`).
+
+## [Unreleased]
+
+### Added
+
+- **CLAP** format (id `com.fx-mechanics.SpectralDede`), beside VST3, AU and the
+  standalone application, in every release archive and in the macOS installer.
+- **FxmeNet support.** Under [FxmeNet](https://github.com/odoare/FxmeNet),
+  Spectral Dédé plays on the server while its editor stays in the DAW and works
+  as usual: the spectrum, the region and output meters, the gates' openness,
+  the live engine's band levels and the tempo and MIDI note behind the delay
+  times show what the server plays; the presets reach the server.
+- The window shows the exact build: `0.1.0` on a release, `0.1.0-3-gabc1234`
+  for a build made three commits after it.
+
+### Changed
+
+- Built with JUCE 9.
+- The version comes from the git tag only; the release workflow checks that
+  what it built matches the tag. macOS builds run on GitHub's `macos-15`
+  runners (still universal, for macOS 10.13 and later).
+
+## [0.1.0] - 2026-10-10
+
+First release.
+
+[Unreleased]: https://github.com/odoare/SpectralDede/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/odoare/SpectralDede/releases/tag/v0.1.0

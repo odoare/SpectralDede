@@ -10,12 +10,29 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
 
-env:
-  JUCE_VERSION: 8.0.12
+# JUCE and FxmeTools are fetched by CMake at the commits pinned in
+# cmake/Dependencies.cmake; -DFXME_USE_SIBLINGS=OFF makes sure of it.
+#
+# The version is the tag's: cmake/Version.cmake reads it with git describe
+# (hence fetch-depth: 0), for the hosts, the window and the macOS installer
+# (through build/version.txt). A manual run builds whatever the latest tag
+# gives. The release notes are the tag's section of CHANGELOG.md
+# (.github/changelog-notes.sh): a tag without one stops the workflow at its
+# first job.
 
 jobs:
+  # ── CHANGELOG.md has the tag's section ────────────────────────────────────
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check CHANGELOG.md has the tag's section
+        if: startsWith(github.ref, 'refs/tags/')
+        run: bash .github/changelog-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
+
   # ── Linux x86_64 ──────────────────────────────────────────────────────────
   build-linux-x86_64:
+    needs: changelog
     runs-on: ubuntu-latest
     steps:
       - name: Install system dependencies
@@ -24,33 +41,37 @@ jobs:
           sudo apt install -y \
             libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev \
-            libcurl4-openssl-dev libwebkit2gtk-4.1-dev
+            libcurl4-openssl-dev libwebkit2gtk-4.1-dev \
+            libxi-dev libegl-dev    # JUCE 9: XInput2 (multi-touch), EGL (OpenGL)
 
       - uses: actions/checkout@v4
         with:
           path: SpectralDede
-          submodules: recursive     # FxmeTools, and WDL nested inside it
-                                    # (verbengine.h, the reverb)
-
-      - uses: actions/checkout@v4
-        with:
-          repository: juce-framework/JUCE
-          ref: ${{ env.JUCE_VERSION }}
-          path: JUCE                 # CMake expects JUCE as a sibling of SpectralDede
+          fetch-depth: 0   # history and tags: the version is the tag's (cmake/Version.cmake)
 
       - name: Configure & Build
         run: |
-          cmake -B SpectralDede/build -S SpectralDede -DCMAKE_BUILD_TYPE=Release
-          # The embedded factory presets link as one blob — build that target
-          # alone first to keep peak RAM down, then the rest.
+          cmake -B SpectralDede/build -S SpectralDede -DCMAKE_BUILD_TYPE=Release -DFXME_USE_SIBLINGS=OFF
+          # The embedded image/preset binary-data target links a big blob —
+          # build it alone first to keep peak RAM down, then the rest.
           cmake --build SpectralDede/build --config Release --target SpectralDedeBinaryData --parallel 1
           cmake --build SpectralDede/build --config Release --parallel 2
+
+      - name: Check the version against the tag
+        shell: bash
+        run: |
+          BUILT=$(tr -d '[:space:]' < SpectralDede/build/version.txt)
+          echo "Version built: $BUILT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$BUILT" != "${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::built $BUILT, but the tag is $GITHUB_REF_NAME"; exit 1
+          fi
 
       - name: Package
         run: |
           ART=SpectralDede/build/SpectralDede_artefacts/Release
           mkdir -p staging
           cp -r "$ART/VST3/SpectralDede.vst3" staging/
+          cp "$ART/CLAP/SpectralDede.clap" staging/
           cp -r "$ART/Standalone/SpectralDede" staging/
           zip -r ${{ github.workspace }}/SpectralDede-Linux-x86_64.zip staging/
 
@@ -61,18 +82,13 @@ jobs:
 
   # ── Windows x86_64 ────────────────────────────────────────────────────────
   build-windows:
+    needs: changelog
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           path: SpectralDede
-          submodules: recursive
-
-      - uses: actions/checkout@v4
-        with:
-          repository: juce-framework/JUCE
-          ref: ${{ env.JUCE_VERSION }}
-          path: JUCE
+          fetch-depth: 0   # history and tags: the version is the tag's (cmake/Version.cmake)
 
       - name: Set up MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -81,9 +97,18 @@ jobs:
 
       - name: Configure & Build
         run: |
-          cmake -B SpectralDede/build -S SpectralDede -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -B SpectralDede/build -S SpectralDede -G Ninja -DCMAKE_BUILD_TYPE=Release -DFXME_USE_SIBLINGS=OFF
           cmake --build SpectralDede/build --target SpectralDedeBinaryData --parallel 1
           cmake --build SpectralDede/build --parallel
+
+      - name: Check the version against the tag
+        shell: bash
+        run: |
+          BUILT=$(tr -d '[:space:]' < SpectralDede/build/version.txt)
+          echo "Version built: $BUILT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$BUILT" != "${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::built $BUILT, but the tag is $GITHUB_REF_NAME"; exit 1
+          fi
 
       - name: Package
         shell: bash
@@ -91,6 +116,7 @@ jobs:
           ART=SpectralDede/build/SpectralDede_artefacts/Release
           mkdir -p staging
           cp -r "$ART/VST3/SpectralDede.vst3" staging/
+          cp "$ART/CLAP/SpectralDede.clap" staging/
           cp -r "$ART/Standalone/SpectralDede.exe" staging/
           7z a SpectralDede-Windows-x86_64.zip ./staging/*
 
@@ -101,18 +127,13 @@ jobs:
 
   # ── macOS universal (arm64 + x86_64) ──────────────────────────────────────
   build-macos:
-    runs-on: macos-14
+    needs: changelog
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
           path: SpectralDede
-          submodules: recursive
-
-      - uses: actions/checkout@v4
-        with:
-          repository: juce-framework/JUCE
-          ref: ${{ env.JUCE_VERSION }}
-          path: JUCE
+          fetch-depth: 0   # history and tags: the version is the tag's (cmake/Version.cmake)
 
       - name: Configure & Build
         run: |
@@ -121,16 +142,25 @@ jobs:
           # be missed the way an in-file set() after project() can.
           cmake -B SpectralDede/build -S SpectralDede \
             -DCMAKE_BUILD_TYPE=Release \
+            -DFXME_USE_SIBLINGS=OFF \
             -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
           cmake --build SpectralDede/build --config Release --target SpectralDedeBinaryData --parallel 1
           # Capped at 2: the universal build doubles the compile/link load.
           cmake --build SpectralDede/build --config Release --parallel 2
 
-      # This step has to be able to fail. A verification that only prints
-      # `lipo -info` lets a single-architecture build sail through and ship,
-      # and the runners are Apple Silicon, so the slice that goes missing is
-      # always the one nobody here would notice.
+      - name: Check the version against the tag
+        shell: bash
+        run: |
+          BUILT=$(tr -d '[:space:]' < SpectralDede/build/version.txt)
+          echo "Version built: $BUILT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$BUILT" != "${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::built $BUILT, but the tag is $GITHUB_REF_NAME"; exit 1
+          fi
+
+      # This step used to print `lipo -info` and pass whatever it found, so a
+      # single-architecture build sailed through CI and shipped. It now fails
+      # the run, and it checks every bundle rather than only the VST3.
       - name: Verify universal binaries
         run: |
           set -euo pipefail
@@ -139,6 +169,7 @@ jobs:
           for bundle in \
             "$ART/VST3/SpectralDede.vst3/Contents/MacOS/SpectralDede" \
             "$ART/AU/SpectralDede.component/Contents/MacOS/SpectralDede" \
+            "$ART/CLAP/SpectralDede.clap/Contents/MacOS/SpectralDede" \
             "$ART/Standalone/SpectralDede.app/Contents/MacOS/SpectralDede"
           do
             if [[ ! -f "$bundle" ]]; then
@@ -165,20 +196,21 @@ jobs:
         run: |
           set -euo pipefail
           ART=SpectralDede/build/SpectralDede_artefacts/Release
-          for bundle in "$ART/VST3/SpectralDede.vst3" "$ART/AU/SpectralDede.component" "$ART/Standalone/SpectralDede.app"; do
+          for bundle in "$ART/VST3/SpectralDede.vst3" "$ART/AU/SpectralDede.component" "$ART/CLAP/SpectralDede.clap" "$ART/Standalone/SpectralDede.app"; do
             codesign --force --deep --sign - --timestamp=none "$bundle"
             codesign --verify --verbose "$bundle"
           done
 
       - name: Build pkg installer
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          [[ "$VERSION" =~ ^[0-9] ]] || VERSION="0.1.0"   # manual runs have no tag
+          VERSION=$(tr -d '[:space:]' < SpectralDede/build/version.txt)   # the tag's, as CMake found it
           ART=SpectralDede/build/SpectralDede_artefacts/Release
           mkdir -p pkg_root/Library/Audio/Plug-Ins/VST3
           mkdir -p pkg_root/Library/Audio/Plug-Ins/Components
+          mkdir -p pkg_root/Library/Audio/Plug-Ins/CLAP
           cp -r "$ART/VST3/SpectralDede.vst3" pkg_root/Library/Audio/Plug-Ins/VST3/
           cp -r "$ART/AU/SpectralDede.component" pkg_root/Library/Audio/Plug-Ins/Components/
+          cp -r "$ART/CLAP/SpectralDede.clap" pkg_root/Library/Audio/Plug-Ins/CLAP/
           pkgbuild \
             --root pkg_root \
             --identifier com.FXMechanics.SpectralDede \
@@ -191,12 +223,13 @@ jobs:
           name: macos-pkg
           path: SpectralDede-macOS.pkg
 
-      - name: Package VST3, AU and Standalone zips
+      - name: Package VST3, AU, CLAP and Standalone zips
         run: |
           ART=SpectralDede/build/SpectralDede_artefacts/Release
           mkdir -p staging
           cp -r "$ART/VST3/SpectralDede.vst3" staging/
           cp -r "$ART/AU/SpectralDede.component" staging/
+          cp -r "$ART/CLAP/SpectralDede.clap" staging/
           cp -r "$ART/Standalone/SpectralDede.app" staging/
           zip -r ${{ github.workspace }}/SpectralDede-macOS-universal.zip staging/
 
@@ -213,6 +246,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            CHANGELOG.md
+            .github
+      - name: Release notes from CHANGELOG.md
+        run: bash .github/changelog-notes.sh "${GITHUB_REF_NAME#v}" > release-notes.md
+
       - name: Download all artefacts
         uses: actions/download-artifact@v4
         with:
@@ -225,4 +266,4 @@ jobs:
           files: |
             artifacts/*.zip
             artifacts/*.pkg
-          generate_release_notes: true
+          body_path: release-notes.md

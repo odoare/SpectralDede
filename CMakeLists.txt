@@ -16,33 +16,28 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Target architectures")
 endif()
 
-project(SpectralDede VERSION 0.1.0 LANGUAGES C CXX)
+# The version is the git tag's (cmake/Version.cmake), nowhere else.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Version.cmake)
+project(SpectralDede VERSION ${DEDE_VERSION_NUMBER} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# JUCE is expected as a sibling of this repo; FxmeTools lives in-tree as a git
-# submodule under lib/. The module is registered directly rather than through
-# fxmetools_attach: SpectralDede compiles none of the WDL sources. The band splitter
-# runs on fxme::RealFft (so its levels match fxme::SpectrumAnalyzer exactly —
-# both use the same transform, whose scaling matches what JUCE's dsp::FFT did
-# before the core split), and the reverb engine it does take from WDL
-# (WDL/verbengine.h) is header-only. The nested WDL submodule still has to be
-# checked out.
-#
-# FxmeTools is split in two: the JUCE module below, and FxmeCore, the JUCE-free
-# half under lib/FxmeTools/core. Core is a second include root for the very
-# same <FxmeTools/...> spelling, so which side a header lives on is invisible
-# here — but the target has to be added, or the headers that moved (the band
-# splitter, the reverb, the spectrum analyzer) are simply not found.
-add_subdirectory(../JUCE JUCE)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/lib/FxmeTools/core FxmeCore)
-juce_add_module(${CMAKE_CURRENT_SOURCE_DIR}/lib/FxmeTools/FxmeTools)
+# JUCE and FxmeTools: sibling clones (../JUCE, ../FxmeTools) or the pinned
+# commits; sets JUCE_DIR and FXMETOOLS_DIR, adds JUCE and includes
+# FxmeTools.cmake (the module, FxmeCore linked into it, fxmetools_add_clap()).
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Dependencies.cmake)
 
-# The module's own sources include core headers, and juce_add_module makes an
-# INTERFACE target whose sources compile into the consumer, so core has to
-# travel with it.
-target_link_libraries(FxmeTools INTERFACE FxmeCore)
+# The module and FxmeCore are linked directly rather than through
+# fxmetools_attach: SpectralDede compiles none of the WDL sources. The band
+# splitter runs on fxme::RealFft (so its levels match fxme::SpectrumAnalyzer
+# exactly), and the reverb engine it does take from WDL (WDL/verbengine.h,
+# included by <FxmeTools/dsp/Reverb.h>) is header-only: FxmeTools' WDL
+# submodule only has to be checked out, which FetchContent does.
+#
+# FxmeTools is split in two: the JUCE module, and FxmeCore, the JUCE-free half
+# under core/. Core is a second include root for the very same
+# <FxmeTools/...> spelling, carried by the FxmeCore target.
 
 juce_add_plugin(SpectralDede
     COMPANY_NAME                "FX-Mechanics"
@@ -63,6 +58,12 @@ juce_add_plugin(SpectralDede
     BUNDLE_ID                   "com.FXMechanics.SpectralDede"
 )
 
+# CLAP, beside AU/VST3/Standalone (clap-juce-extensions; see
+# fxmetools_add_clap in FxmeTools.cmake). The ID is permanent once released.
+fxmetools_add_clap(SpectralDede
+    ID       "com.fx-mechanics.SpectralDede"
+    FEATURES audio-effect delay reverb stereo)
+
 # Source files are discovered recursively so adding a new component does not
 # require editing this file. Re-run the CMake configure after adding files.
 file(GLOB_RECURSE DEDE_SOURCES CONFIGURE_DEPENDS
@@ -80,6 +81,15 @@ file(GLOB DEDE_INCLUDE_DIRS LIST_DIRECTORIES true
 )
 list(FILTER DEDE_INCLUDE_DIRS EXCLUDE REGEX "\\.(c|cc|cpp|cxx|h|hpp|hxx|mm)$")
 target_include_directories(SpectralDede PRIVATE ${DEDE_INCLUDE_DIRS})
+
+# The version the window shows, in a generated header (rewritten only when
+# it changes, so a new commit recompiles the editor, not the whole plugin);
+# version.txt for the release workflow (the macOS installer's version, and
+# the check against the tag).
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/SpectralDedeVersion.h.in
+               ${CMAKE_CURRENT_BINARY_DIR}/generated/SpectralDedeVersion.h @ONLY)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/version.txt "${DEDE_VERSION_NUMBER}\n")
+target_include_directories(SpectralDede PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 # Image assets (logo, artwork) and factory preset XML. The global presets
 # are APVTS-state XML saved by the plugin; PresetManager keeps every embedded
@@ -112,7 +122,7 @@ juce_generate_juce_header(SpectralDede)
 # on request: -DDEDE_BUILD_PRESET_TESTS=ON, target FxmeToolsPresetTests.
 option(DEDE_BUILD_PRESET_TESTS "Build FxmeTools' module preset tests" OFF)
 if(DEDE_BUILD_PRESET_TESTS)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/lib/FxmeTools/tests/presets FxmeToolsPresetTests)
+    add_subdirectory(${FXMETOOLS_DIR}/tests/presets FxmeToolsPresetTests)
 endif()
 
 target_compile_definitions(SpectralDede

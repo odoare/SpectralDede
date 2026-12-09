@@ -4,9 +4,9 @@ Improvements that are known and scoped but not required. Dede works without
 any of them. Each item is marked with its priority and where the code lives.
 
 The CPU item touches `fxme::SpectralBandSplitter`, which is in the FxmeTools
-submodule (`lib/FxmeTools/core/FxmeTools/dsp/SpectralBandSplitter.h`), so it
+repo (`FxmeTools/core/FxmeTools/dsp/SpectralBandSplitter.h`, a sibling clone), so it
 is an edit to the shared library: keep its API unchanged, add a core test, and
-note anything a consumer can observe in `lib/FxmeTools/doc/api-changes.md`.
+note anything a consumer can observe in FxmeTools' `doc/api-changes.md`.
 Of the feature items (second half of this file), 16b lives in Dede's
 `Source/` only. The others also change FxmeTools (the splitter,
 `fxme::StereoCrossDelay`, `fxme::SpectrumRegionEditor`, or a new core class),
@@ -101,9 +101,9 @@ earn a control. Re-save the factory presets.
 
 ## Verifying a change
 
-- Core: `cmake -S lib/FxmeTools/core -B build-core && cmake --build build-core -j2 && ctest --test-dir build-core --output-on-failure`.
+- Core: `cmake -S ../FxmeTools/core -B build-core && cmake --build build-core -j2 && ctest --test-dir build-core --output-on-failure`.
 - The splitter's levels must keep matching `fxme::SpectrumAnalyzer`'s (see the
-  note in `lib/FxmeTools/doc/api-changes.md`), and each region's output must
+  note in FxmeTools' `doc/api-changes.md`), and each region's output must
   be unchanged sample for sample (within float rounding). A core test that
   records the current outputs for a few region layouts, written before
   starting on items 1 to 3, makes that easy to check.

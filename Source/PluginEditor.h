@@ -25,6 +25,7 @@
 #include "RegionPanel.h"
 #include "AppSettings.h"
 #include "Tooltips.h"
+#include "SpectralDedeVersion.h"   // generated: DEDE_VERSION_DISPLAY
 
 //==============================================================================
 class DedeAudioProcessorEditor : public juce::AudioProcessorEditor,
@@ -95,7 +96,7 @@ private:
     fxme::FxmeLookAndFeel laf;
 
     fxme::TopBar topBar { dede::theme::displayName, "Spectral delay, degrade & more",
-                          JucePlugin_VersionString, logoImage() };
+                          DEDE_VERSION_DISPLAY, logoImage() };
 
     /** A soft glow around the top bar's accent hairline, spilling a little
         into the bar and into the margin below it. A child of its own, added

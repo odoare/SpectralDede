@@ -304,7 +304,7 @@ eight overlapping arbitrary bands.
 
 ## Where code lives
 
-Anything not specific to Dede goes into the `lib/FxmeTools` submodule under
+Anything not specific to Dede goes into FxmeTools (`../FxmeTools`) under
 `fxme::`, and Dede keeps only its own glue. The split for this plugin:
 
 FxmeTools (new or extended, see the steps above):
@@ -487,27 +487,68 @@ bar and walks the list, and the button beside it opens the full
 
 ## Build
 
-JUCE is expected as a sibling directory (`../JUCE`). FxmeTools is a submodule
-under `lib/`, and carries WDL as its own nested submodule, so the checkout has
-to be recursive:
+JUCE 9 and FxmeTools are sibling clones (`../JUCE`, `../FxmeTools`) when
+present, otherwise the commits pinned in `cmake/Dependencies.cmake` (resolution
+is `cmake/FxmeDeps.cmake`'s, copied from the other FX-Mechanics projects;
+FxmeTools comes with its WDL submodule). Release builds use
+`-DFXME_USE_SIBLINGS=OFF`. To move to a newer FxmeTools, push its commit and
+update the pin.
 
 ```sh
-git submodule update --init --recursive
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j2 --target SpectralDede_VST3
 ```
 
 None of the WDL sources are compiled: the band splitter runs on
-`juce::dsp::FFT`, and the reverb engine Dede takes from WDL
-(`WDL/verbengine.h`) is header-only. The nested submodule still has to be
-checked out for that header to exist.
+`fxme::RealFft`, and the reverb engine Dede takes from WDL
+(`WDL/verbengine.h`, included by `<FxmeTools/dsp/Reverb.h>`) is header-only.
+Formats are VST3, CLAP (`fxmetools_add_clap`, id `com.fx-mechanics.SpectralDede`),
+AU and a standalone application.
+
+**Version.** The git tag is the only source (`cmake/Version.cmake`, included
+before `project()`): hosts get `X.Y.Z`, and the editor's top bar shows
+`DEDE_VERSION_DISPLAY` (`0.1.0`, or `0.1.0-3-gabc1234` after the tag) from a
+generated header, `generated/SpectralDedeVersion.h`. `build/version.txt` holds
+`X.Y.Z` for the release workflow. `CHANGELOG.md` is the release notes: see
+the readme for the release steps.
 
 Builds do not install: the built `.vst3` has to be copied into the VST3 folder
 and the DAW made to rescan.
 
-`.github/workflows/release.yml` builds Linux, Windows and a macOS universal
-binary on a version tag, and can be run by hand from the Actions tab without
-publishing. Two things in it are load-bearing: the macOS architectures and
-deployment target are passed as `-D` on the configure line as well as being set
-before `project()` in CMakeLists, and the verification step exits non-zero when
-a slice is missing rather than only printing `lipo -info`.
+`.github/workflows/release.yml` first checks that `CHANGELOG.md` has the tag's
+section, then builds Linux, Windows and a macOS universal binary on a version
+tag (it can be run by hand without publishing), checks each build's version
+against the tag and publishes the changelog section as the release text. Two
+things in it are load-bearing: the macOS architectures and deployment target
+are passed as `-D` on the configure line as well as being set before
+`project()` in CMakeLists, and the verification step exits non-zero when a
+slice is missing rather than only printing `lipo -info`.
+
+## FxmeNet
+
+Under FxmeNet (FxmeTools' `doc/fxmenet-howto.md`) a *source* instance plays on
+a server and a *mirror* in the DAW only shows the editor. Parameters travel by
+themselves; the rest is wired in `DedeAudioProcessor` (`net`, declared last).
+
+| Channel | Kind | Read by |
+|---|---|---|
+| `outL`, `outR` | meter (carries its held peak) | the output meter |
+| `rg<i>L`, `rg<i>R` (i = 0..7) | meter | the region columns |
+| `spectrum` | `SpectrumTap` | the spectrum view's trace |
+| `gate<i>` | scalar | `getGateOpenness` |
+| `band<i>`, `bandPk<i>` | scalar, peak | `getBandLevelDb`, `takeBandPeakLevelDb` (Live engine's markers) |
+| `bpm`, `note` | scalar | `getCurrentBpm`, `getLastNoteHz` (delay times in ms) |
+
+The getters answer from the telemetry when `net.isMirror()`. The FFT order,
+the engine and the band mode are parameters each copy applies itself.
+
+Non-parameter state is the properties of the APVTS state (the current global
+and region preset names). The mirror polls a hash of them at 10 Hz
+(`netStateSignature`) and calls `notifyStateChanged()` when it moves; a state
+handed over by `setStateInformation` re-takes the reference, so it is not sent
+back. No events are needed: the editor only moves parameters. Cost: one
+spectrum tap, 20 meters, 8 x 3 scalars, about 70 kB/s.
+
+Known: the mirror prepares its engine (FFT, delay lines) though it never
+processes; it costs memory, not CPU.
+

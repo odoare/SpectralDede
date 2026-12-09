@@ -11,6 +11,7 @@
 */
 
 #include "PluginProcessor.h"
+#include <string>
 #include "PluginEditor.h"
 
 using namespace dede;
@@ -412,6 +413,25 @@ DedeAudioProcessor::DedeAudioProcessor()
     cacheParameterPointers();
     inputTap.setEnabled (true);
     splitter.setBandProcessor (&spectral);
+
+    // FxmeNet: what the editor reads from the audio. Names are the protocol:
+    // the server's and the mirror's copies are one version. A meter carries
+    // its own held maximum, so the output meter's peak needs no channel.
+    auto& tel = net.telemetry();
+    tel.addMeter ("outL", outputMeters[0]);
+    tel.addMeter ("outR", outputMeters[1]);
+    tel.addTap   ("spectrum", inputTap);
+    tel.addScalar ("bpm",  [this] { return (float) currentBpm.load(); });
+    tel.addScalar ("note", [this] { return lastNoteHz.load(); });
+    for (int i = 0; i < maxRegions; ++i)
+    {
+        const std::string n = std::to_string (i);
+        tel.addMeter ("rg" + n + "L", meters[i][0]);
+        tel.addMeter ("rg" + n + "R", meters[i][1]);
+        tel.addScalar ("gate" + n, [this, i] { return getGateOpenness (i); });
+        tel.addScalar ("band" + n, [this, i] { return getBandLevelDb (i); });
+        tel.addPeak   ("bandPk" + n, [this, i] { return takeBandPeakLevelDb (i); });
+    }
     apvts.addParameterListener (ids::fftSize, this);
     apvts.addParameterListener (ids::engine, this);
     apvts.addParameterListener (ids::bandMode, this);
@@ -704,6 +724,17 @@ void DedeAudioProcessor::prepareToPlay (double newSampleRate, int samplesPerBloc
         for (auto& m : meters[i])
             m.prepare (sampleRate);
     }
+
+    // FxmeNet: the role is set before prepareToPlay, and prepared again when
+    // it changes (FxmeNet's local fallback turns a mirror into a local copy).
+    // Only a mirror watches for edits to report.
+    if (net.isMirror())
+    {
+        lastNetSignature = netStateSignature();
+        netPoll.startTimerHz (10);
+    }
+    else
+        netPoll.stopTimer();
 }
 
 void DedeAudioProcessor::releaseResources()
@@ -1041,19 +1072,35 @@ float DedeAudioProcessor::takeOutputPeakDb (int channel) noexcept
     return db;
 }
 
+double DedeAudioProcessor::getCurrentBpm() const noexcept
+{
+    return net.isMirror() ? (double) net.telemetry().scalar ("bpm") : currentBpm.load();
+}
+
+float DedeAudioProcessor::getLastNoteHz() const noexcept
+{
+    return net.isMirror() ? net.telemetry().scalar ("note") : lastNoteHz.load();
+}
+
 float DedeAudioProcessor::getGateOpenness (int slot) const noexcept
 {
+    if (net.isMirror())
+        return net.telemetry().scalar ("gate" + std::to_string (slot));
     return liveEngine.load() ? filterBank.getGateOpenness (slot)
                              : splitter.getGateOpenness (slot);
 }
 
 float DedeAudioProcessor::getBandLevelDb (int slot) const noexcept
 {
+    if (net.isMirror())
+        return net.telemetry().scalar ("band" + std::to_string (slot));
     return liveEngine.load() ? filterBank.getBandLevelDb (slot) : -200.0f;
 }
 
 float DedeAudioProcessor::takeBandPeakLevelDb (int slot) noexcept
 {
+    if (net.isMirror())
+        return net.telemetry().takePeak ("bandPk" + std::to_string (slot));
     return liveEngine.load() ? filterBank.takeBandPeakLevelDb (slot) : -200.0f;
 }
 
@@ -1536,6 +1583,37 @@ juce::AudioProcessorEditor* DedeAudioProcessor::createEditor()
     return new DedeAudioProcessorEditor (*this);
 }
 
+//==============================================================================
+juce::uint64 DedeAudioProcessor::netStateSignature() const
+{
+    // The parameters travel by themselves; what is left is the properties of
+    // the state's root (the current global preset) and its non-PARAM children
+    // (the region presets' current names).
+    juce::uint64 h = 1469598103934665603ull;
+    const auto mix = [&h] (const juce::String& s) { h = (h ^ (juce::uint64) s.hashCode64()) * 1099511628211ull; };
+
+    const auto& state = apvts.state;
+    for (int i = 0; i < state.getNumProperties(); ++i)
+    {
+        const auto name = state.getPropertyName (i);
+        mix (name.toString());
+        mix (state[name].toString());
+    }
+    for (const auto& child : state)
+        if (! child.hasType ("PARAM"))
+            mix (child.toXmlString());
+    return h;
+}
+
+void DedeAudioProcessor::pollStateForNet()
+{
+    const auto signature = netStateSignature();
+    if (signature == lastNetSignature)
+        return;
+    lastNetSignature = signature;
+    net.notifyStateChanged();
+}
+
 void DedeAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
@@ -1553,6 +1631,9 @@ void DedeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
 
     // Future state versions are migrated here, by the "version" attribute.
+
+    // FxmeNet: a state handed over (in a mirror, the server's) is no edit.
+    lastNetSignature = netStateSignature();
 }
 
 //==============================================================================

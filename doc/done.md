@@ -4,6 +4,26 @@ Items from `doc/todo.md` that have been implemented, moved here with their
 original numbers so references between the two files stay valid. Newest first.
 Work that was never a todo item has no number.
 
+## Build and release conventions, FxmeNet (2026-12-09)
+
+Not built or tried yet (configure checked only).
+
+- **Siblings and pins** instead of the `lib/FxmeTools` submodule: JUCE 9.0.4
+  and FxmeTools (`3fc3820`) through `cmake/FxmeDeps.cmake` and
+  `cmake/Dependencies.cmake`; the CI no longer checks JUCE out or clones
+  submodules. **CLAP** added (`com.fx-mechanics.SpectralDede`). macOS runners
+  are `macos-15`.
+- **Version from the git tag** (`cmake/Version.cmake`), shown by the top bar;
+  `CHANGELOG.md` is the release text (`.github/changelog-notes.sh`); the workflow
+  checks each build's version against the tag.
+- **FxmeNet**: telemetry for the meters, the spectrum, the gate openness, the
+  live band levels, tempo and note; mirror-aware getters; the presets' names
+  reported by a signature poll. See `doc/architecture.md`, "FxmeNet".
+- To check: Loopback (`FxmeNetLoopback ~/.vst3/SpectralDede.vst3`), then a DAW
+  with the server (client and server installed with `make`, both restarted):
+  spectrum and meters move, regions and the live engine's markers follow, a
+  preset loaded in the DAW reaches the server.
+
 ## Renamed Spectral Dédé (2026-10-07)
 
 The product is now Spectral Dédé (`SpectralDede` on disk: the CMake target,
@@ -1000,8 +1020,8 @@ default. A global knee turns both switches into smooth transitions.
 ## 10. Hover highlight on the region handles (2026-09-27)
 
 In FxmeTools, `fxme::SpectrumRegionEditor`
-(`lib/FxmeTools/FxmeTools/components/SpectrumRegionEditor.{h,cpp}`); nothing
-changed in Dede's own code. Recorded in `lib/FxmeTools/doc/api-changes.md` as a
+(`FxmeTools/FxmeTools/components/SpectrumRegionEditor.{h,cpp}`); nothing
+changed in Dede's own code. Recorded in FxmeTools' `doc/api-changes.md` as a
 visible change with no API change.
 
 **Why.** When lines sit close together (the gate line and the gain line today,

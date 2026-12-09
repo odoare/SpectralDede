@@ -1,6 +1,6 @@
 # Spectral Dédé
 
-A spectral multi-delay, degrader and reverb, by FX-Mechanics. VST3, AU and
+A spectral multi-delay, degrader and reverb, by FX-Mechanics. VST3, CLAP, AU and
 standalone, for Linux, Windows and macOS.
 
 ![Spectral Dédé](doc/screenshot.png)
@@ -249,17 +249,37 @@ recall the latency.
 
 ## Building
 
-JUCE is expected as a sibling directory of this repo. FxmeTools is a submodule
-and carries WDL as its own nested submodule, so clone recursively.
+JUCE 9 and [FxmeTools](https://github.com/odoare/FxmeTools) are found as
+sibling clones (`../JUCE`, `../FxmeTools`) when present, and otherwise
+downloaded by CMake at the commits pinned in `cmake/Dependencies.cmake`
+(FxmeTools brings WDL along). The configure output says which one is used.
+Release builds ignore the siblings: `-DFXME_USE_SIBLINGS=OFF`.
 
 ```sh
-git submodule update --init --recursive
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j2 --target SpectralDede_VST3
 ```
 
-Formats built are VST3, AU (macOS) and a standalone application. The design
-is described in [doc/architecture.md](doc/architecture.md).
+Formats built are VST3, CLAP, AU (macOS) and a standalone application. The
+design is described in [doc/architecture.md](doc/architecture.md).
+
+### Versions
+
+The version is the latest `vX.Y.Z` git tag, nowhere else
+(`cmake/Version.cmake`): hosts see `X.Y.Z`, the window shows the exact build
+(`0.1.0`, or `0.1.0-3-gabc1234` three commits after the tag). To release, in
+`CHANGELOG.md` rename `[Unreleased]` to `[X.Y.Z] - date` and open a new empty
+one, commit, then tag and push; the workflow publishes that section as the
+release text and stops if it is missing.
+
+## Under FxmeNet
+
+Under [FxmeNet](https://github.com/odoare/FxmeNet) Spectral Dédé plays on the
+server while its editor stays in the DAW: the spectrum, the region and output
+meters, the gate openness, the live engine's band levels and the delay times'
+tempo and MIDI note show what the server plays, and the presets (global and
+region) travel with the state. Everything else is parameters. The server and
+the DAW must run the same version.
 
 Releases are cut by pushing a version tag (`git tag v0.1.0 && git push
 --tags`), which builds and publishes Linux, Windows and a macOS universal
@@ -304,8 +324,9 @@ on, which mirrors JUCE 8's own dual licence:
   commercial grant covers this code only; JUCE has to be licensed separately
   from Raw Material Software.
 
-The submodules keep their own terms: FxmeTools' `core/` is LGPL-3.0-or-later,
-its JUCE module is under the same dual licence as this plugin, and WDL
-(Cockos) is under the zlib licence. See `lib/FxmeTools/LICENSE.md`.
+FxmeTools, which is fetched or cloned beside it, keeps its own terms: its
+`core/` is LGPL-3.0-or-later, its JUCE module is under the same dual licence as
+this plugin, and WDL (Cockos) is under the zlib licence. See FxmeTools'
+`LICENSE.md`.
 
 ![Spectral Dédé](Source/Assets/splash.jpg)
