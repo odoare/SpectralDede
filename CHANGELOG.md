@@ -12,6 +12,8 @@ here (`.github/changelog-notes.sh`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 
 - **CLAP** format (id `com.fx-mechanics.SpectralDede`), beside VST3, AU and the
@@ -31,9 +33,17 @@ here (`.github/changelog-notes.sh`).
   what it built matches the tag. macOS builds run on GitHub's `macos-15`
   runners (still universal, for macOS 10.13 and later).
 
+### Fixed
+
+- The Linux build (the plugin and the standalone) is made on Ubuntu 24.04
+  again: built on GitHub's newest Ubuntu, it asked for glibc 2.43 and did
+  not load on older systems. It now runs with glibc 2.39 or later
+  (Ubuntu 24.04, Debian 13 and later).
+
 ## [0.1.0] - 2026-10-10
 
 First release.
 
-[Unreleased]: https://github.com/odoare/SpectralDede/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/odoare/SpectralDede/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/odoare/SpectralDede/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/odoare/SpectralDede/releases/tag/v0.1.0
