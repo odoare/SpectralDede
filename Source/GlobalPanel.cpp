@@ -73,7 +73,10 @@ namespace
         "releases) are in its own Dynamics tab. In the Spectral engine they "
         "move once per hop, a quarter of the window (the gate step shown "
         "under the FFT size), so an attack shorter than that is effectively "
-        "instant; in the Live engine they move every sample.";
+        "instant; in the Live engine they move every sample.\n\n"
+        "Display\n"
+        "GUI size: the size of the window and everything in it, from 50 to "
+        "200 %. Saved for every instance: the windows already open follow.";
 
     void setUpKnob (juce::Component& parent, fxme::FxmeSlider& knob, juce::Colour accent)
     {
@@ -98,7 +101,8 @@ GlobalPanel::GlobalPanel (DedeAudioProcessor& p)
     : processor (p),
       roomKnob    (p.getAPVTS(), ids::revRoom,     "Room",    theme::specViolet),
       dampKnob    (p.getAPVTS(), ids::revDamp,     "Damping", theme::specViolet),
-      widthKnob   (p.getAPVTS(), ids::revWidth,    "Width",   theme::specViolet)
+      widthKnob   (p.getAPVTS(), ids::revWidth,    "Width",   theme::specViolet),
+      guiScaleBox (appProperties())
 {
     for (auto* k : { &roomKnob, &dampKnob, &widthKnob })
         setUpKnob (*this, *k, theme::specViolet);
@@ -134,6 +138,10 @@ GlobalPanel::GlobalPanel (DedeAudioProcessor& p)
     fftSizeAttachment = std::make_unique<ComboBoxAttachment> (processor.getAPVTS(),
                                                               ids::fftSize, fftSizeBox);
 
+    guiScaleBox.setTooltip (tips::global::guiScale);
+    theme::styleCombo (guiScaleBox, theme::accent);
+    addAndMakeVisible (guiScaleBox);
+
 
     infoButton.setColours ({ theme::accent, theme::text, theme::panel, theme::panelLine });
     infoButton.setInfo ("Global controls", infoBody);
@@ -155,7 +163,8 @@ GlobalPanel::GlobalPanel (DedeAudioProcessor& p)
     const int width  = knobsPerRow * knobWidth + 2 * panelMargin;
     const int height = panelMargin + titleHeight + sectionGap
                      + headingHeight + knobHeight + sectionGap
-                     + headingHeight + 4 * rowHeight + 2 * readoutLine + panelMargin;
+                     + headingHeight + 4 * rowHeight + 2 * readoutLine + sectionGap
+                     + headingHeight + rowHeight + panelMargin;
     setSize (width, height);
 }
 
@@ -213,6 +222,7 @@ void GlobalPanel::paint (juce::Graphics& g)
 
     paintHeading (g, "Reverb", reverbHeading);
     paintHeading (g, "Engine", engineHeading);
+    paintHeading (g, "Display", displayHeading);
 
     g.setColour (theme::dimText);
     g.setFont (juce::Font (juce::FontOptions (12.0f)));
@@ -223,6 +233,7 @@ void GlobalPanel::paint (juce::Graphics& g)
     g.setColour (theme::dimText.withAlpha (fftSizeBox.isEnabled() ? 1.0f : 0.45f));
     g.drawText ("FFT size", fftLabel, juce::Justification::centredLeft);
     g.setColour (theme::dimText);
+    g.drawText ("GUI size", guiScaleLabel, juce::Justification::centredLeft);
 
     g.setFont (juce::Font (juce::FontOptions (11.0f)));
     auto lines = readoutArea;
@@ -263,6 +274,10 @@ void GlobalPanel::resized()
     comboRow (panLawLabel, panLawBox);
     comboRow (fftLabel,    fftSizeBox);
     readoutArea = area.removeFromTop (2 * readoutLine);
+    area.removeFromTop (sectionGap);
+
+    displayHeading = area.removeFromTop (headingHeight);
+    comboRow (guiScaleLabel, guiScaleBox);
 }
 
 //==============================================================================

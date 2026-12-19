@@ -28,7 +28,7 @@
 #include "SpectralDedeVersion.h"   // generated: DEDE_VERSION_DISPLAY
 
 //==============================================================================
-class DedeAudioProcessorEditor : public juce::AudioProcessorEditor,
+class DedeAudioProcessorEditor : public fxme::ScalableEditor,   // the GUI size of the global controls
                                  private juce::ChangeListener,
                                  private juce::Timer
 {

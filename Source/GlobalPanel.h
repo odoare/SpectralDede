@@ -61,10 +61,11 @@ private:
 
     fxme::InfoButton infoButton;
     fxme::AccentToggle tooltipsButton;   // "?": hover help on / off
+    fxme::GuiScaleCombo guiScaleBox;     // machine-wide, every open window follows
 
     juce::StringArray readout;
     juce::Rectangle<int> titleArea, reverbHeading, engineHeading, engineLabel, bandsLabel,
-                         panLawLabel, fftLabel, readoutArea;
+                         panLawLabel, fftLabel, readoutArea, displayHeading, guiScaleLabel;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GlobalPanel)
 };

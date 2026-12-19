@@ -89,13 +89,14 @@ namespace
         "(RMS bars, peak markers held for a second, red over 0 dBFS).\n\n"
         "The gear button opens the global controls: the shared reverb (room, "
         "damping, width), the engine (Spectral, or Live for zero latency), "
-        "stereo or mono bands and the pan law, and the FFT size. Its own help "
+        "stereo or mono bands and the pan law, the FFT size, and the size of "
+        "the window (for every instance). Its own help "
         "button explains each.";
 }
 
 //==============================================================================
 DedeAudioProcessorEditor::DedeAudioProcessorEditor (DedeAudioProcessor& p)
-    : AudioProcessorEditor (&p), processor (p)
+    : fxme::ScalableEditor (p, dede::appProperties()), processor (p)
 {
     setLookAndFeel (&laf);
 

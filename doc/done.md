@@ -4,6 +4,15 @@ Items from `doc/todo.md` that have been implemented, moved here with their
 original numbers so references between the two files stay valid. Newest first.
 Work that was never a todo item has no number.
 
+## GUI size (2026-12-18; not built or tried yet)
+
+A "GUI size" choice in the gear's panel, 50 to 200 %: the whole window and
+everything in it, saved machine-wide in the plugin's settings file (`guiScale`)
+and applied at once to every open window. The editor derives from
+`fxme::ScalableEditor` (FxmeTools, `components/ScalableEditor.h`), which draws it
+through a scale transform combined with the host's own scale; the layout code is
+unchanged. The selector is `fxme::GuiScaleCombo`.
+
 ## Build and release conventions, FxmeNet (2026-12-09)
 
 Not built or tried yet (configure checked only).

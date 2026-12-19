@@ -23,7 +23,7 @@ namespace dede::tips
 /** Top bar and the levels under the region rows (PluginEditor). */
 namespace bar
 {
-    inline constexpr auto global  = "Global controls: reverb, engine, bands, pan law and FFT size. "
+    inline constexpr auto global  = "Global controls: reverb, engine, bands, pan law, FFT size and GUI size. "
                                     "Its \"?\" turns these tips on and off.";
 
     inline constexpr auto dry     = "Dry: the untouched input, all of it (the regions add on top). "
@@ -66,6 +66,8 @@ namespace global
     inline constexpr auto fftSize = "The spectral window: larger for finer regions and cleaner gating, "
                                     "smaller for sharper transients and less latency.";
     inline constexpr auto tooltips = "Hover help on the controls: on or off.";
+    inline constexpr auto guiScale = "The size of the window and everything in it, from 50 to 200 % "
+                                     "(for every instance).";
 }
 
 //==============================================================================

@@ -12,6 +12,17 @@ here (`.github/changelog-notes.sh`).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-19
+
+### Added
+
+- **GUI size.** In the gear's settings, 50 to 200 % in steps of 10: the
+  whole window and everything in it. Saved for every instance; open windows
+  follow at once.
+- **Makefile** (Linux). `make` builds the plugins in Release; `make install`
+  also copies them in: VST3 to `~/.vst3`, CLAP to `~/.clap`, the standalone
+  app to `~/bin`. `make uninstall` removes them.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
@@ -44,6 +55,7 @@ here (`.github/changelog-notes.sh`).
 
 First release.
 
-[Unreleased]: https://github.com/odoare/SpectralDede/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/odoare/SpectralDede/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/odoare/SpectralDede/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/odoare/SpectralDede/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/odoare/SpectralDede/releases/tag/v0.1.0
